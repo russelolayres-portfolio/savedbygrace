@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SavedByGrace 1:1 Demo</title>
+<script src="https://unpkg.com/peerjs@1.5.3/dist/peerjs.min.js"></script>
+<style>
+  body { font-family: sans-serif; text-align: center; background: #f0f0f0; margin: 0; padding: 0;}
+  #videos { display: flex; justify-content: center; margin-top: 20px; }
+  video { width: 45%; margin: 10px; border: 1px solid #ccc; }
+  #chat { width: 50%; margin: 10px auto; background: #fff; padding: 10px; border-radius: 8px; }
+  #messages { height: 150px; overflow-y: auto; border: 1px solid #ccc; padding: 5px; }
+  #messageInput { width: 70%; }
+</style>
+</head>
+<body>
+
+<h1>SavedByGrace 1:1 Video & Chat Demo</h1>
+
+<p>Your ID: <span id="myId"></span></p>
+<input type="text" id="friendId" placeholder="Enter your buddy's ID">
+<button id="connectBtn">Connect</button>
+
+<div id="videos">
+  <video id="localVideo" autoplay muted></video>
+  <video id="remoteVideo" autoplay></video>
+</div>
+
+<div id="chat">
+  <h3>Chat</h3>
+  <div id="messages"></div>
+  <input type="text" id="messageInput" placeholder="Type a message"/>
+  <button id="sendBtn">Send</button>
+</div>
+
+<script>
+let localStream;
+let conn;
+let call;
+
+async function init() {
+  // Get video/audio
+  localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  document.getElementById("localVideo").srcObject = localStream;
+
+  // Create Peer with default PeerServer (free)
+  const peer = new Peer();
+
+  peer.on('open', id => {
+    document.getElementById('myId').innerText = id;
+  });
+
+  // Incoming call
+  peer.on('call', incomingCall => {
+    incomingCall.answer(localStream);
+    incomingCall.on('stream', remoteStream => {
+      document.getElementById('remoteVideo').srcObject = remoteStream;
+    });
+    call = incomingCall;
+  });
+
+  // Incoming data connection
+  peer.on('connection', c => {
+    conn = c;
+    setupChat();
+  });
+
+  // Connect button
+  document.getElementById('connectBtn').onclick = () => {
+    const friendId = document.getElementById('friendId').value;
+    if (!friendId) return alert("Enter your buddy's ID!");
+    conn = peer.connect(friendId);
+    conn.on('open', setupChat);
+
+    call = peer.call(friendId, localStream);
+    call.on('stream', remoteStream => {
+      document.getElementById('remoteVideo').srcObject = remoteStream;
+    });
+  };
+}
+
+function setupChat() {
+  conn.on('data', msg => {
+    const msgDiv = document.getElementById('messages');
+    msgDiv.innerHTML += `<div>${msg}</div>`;
+    msgDiv.scrollTop = msgDiv.scrollHeight;
+  });
+
+  document.getElementById('sendBtn').onclick = () => {
+    const input = document.getElementById('messageInput');
+    if (!input.value) return;
+    conn.send(input.value);
+    const msgDiv = document.getElementById('messages');
+    msgDiv.innerHTML += `<div><b>You:</b> ${input.value}</div>`;
+    input.value = '';
+    msgDiv.scrollTop = msgDiv.scrollHeight;
+  };
+}
+
+init();
+</script>
+
+</body>
+</html>
